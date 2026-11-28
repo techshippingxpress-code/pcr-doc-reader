@@ -128,9 +128,11 @@ Contributions and ideas are welcome. Open an issue or a pull request.
 
 ## 👋 About the author
 
-Built by **Pawan** ([@pawan941394](https://github.com/pawan941394)).
+Built by **Pawan Kumar** ([@pawan941394](https://github.com/pawan941394)). Come say hi, or follow along for more builds:
 
 [![GitHub](https://img.shields.io/badge/GitHub-pawan941394-181717?logo=github&logoColor=white)](https://github.com/pawan941394)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-pawan941394-0A66C2?logo=linkedin&logoColor=white)](https://www.linkedin.com/in/pawan941394/)
+[![YouTube](https://img.shields.io/badge/YouTube-@Pawankumar--py4tk-FF0000?logo=youtube&logoColor=white)](https://www.youtube.com/@Pawankumar-py4tk)
 
 If this saved you some retyping, a ⭐ on the repo helps others find it.
 
