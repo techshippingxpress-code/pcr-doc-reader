@@ -9,9 +9,9 @@ export type Block = {
   box?: [number, number, number, number] | null;
 };
 
-/** Optional extra check the server ran (currently: line-item arithmetic on invoice-like tables). */
+/** Extra check/warning the server attached to a document. */
 export type Insight = {
-  kind: "arithmetic_check";
+  kind: string; // "arithmetic_check" | "warning" | future kinds
   block_index: number;
   bad_rows: number[];
   items_sum: number;
@@ -25,6 +25,7 @@ export type DocumentData = {
   content_type: string;
   has_file: boolean;
   page_count: number;
+  ocr_engine?: string;
   blocks: Block[];
   insights: Insight[];
   needs_review: boolean;
@@ -41,6 +42,26 @@ export type DocumentSummary = {
 };
 
 export type ExportFormat = "md" | "txt" | "csv" | "json";
+
+export type ExtractResult = {
+  text: string;
+  blocks: Block[];
+  engine: string;
+  page_count: number;
+  warnings: string[];
+};
+
+export type TextProcessResult = {
+  text: string;
+  model: string;
+  truncated: boolean;
+  guardrail: string;
+};
+
+export type TextProcessInput = {
+  text: string;
+  model?: string;
+};
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
@@ -60,9 +81,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
-export function parseDocument(file: File): Promise<DocumentData> {
+export function parseDocument(file: File, opts?: { engine?: string; structure?: "auto" | "deep" }) {
   const form = new FormData();
   form.append("file", file);
+  if (opts?.engine) form.append("engine", opts.engine);
+  if (opts?.structure) form.append("structure", opts.structure);
   return request<DocumentData>("/api/documents/parse", { method: "POST", body: form });
 }
 
@@ -109,4 +132,70 @@ export function blocksToMarkdown(blocks: Block[]): string {
   return parts.join("\n\n") + "\n";
 }
 
-export const getHealth = () => request<{ status: string; ocr_configured: boolean }>("/api/health");
+export type OllamaModel = { name: string; vision: boolean; size: number | null };
+
+export type Health = {
+  status: string;
+  ocr_configured: boolean;
+  ocr_ready: boolean;
+  ocr_engine: string;
+  rapidocr_installed: boolean;
+  tesseract_path: string | null;
+  somark_configured: boolean;
+  ollama: {
+    reachable: boolean;
+    models: OllamaModel[];
+    text_model: string | null;
+    vision_model: string | null;
+  };
+};
+
+export const getHealth = () => request<Health>("/api/health");
+
+export type LlmAction = "clean" | "summarize" | "ask";
+
+export type LlmResult = {
+  action: string;
+  model: string;
+  text: string;
+  truncated: boolean;
+  guardrail?: string; // "llm" | "deterministic-fallback" (clean only)
+};
+
+export const getLlmModels = () =>
+  request<{ models: OllamaModel[]; text_default: string; vision_default: string }>("/api/llm/models");
+
+export function documentLlm(id: number, action: LlmAction, question?: string, model?: string) {
+  return request<LlmResult>(`/api/documents/${id}/llm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, question: question?.trim() || undefined, model: model || undefined }),
+  });
+}
+
+/** Stateless extraction: upload a file, get text + blocks without creating a document. */
+export function extractText(file: File, opts?: { engine?: string; structure?: "auto" | "deep" }) {
+  const form = new FormData();
+  form.append("file", file);
+  if (opts?.engine) form.append("engine", opts.engine);
+  if (opts?.structure) form.append("structure", opts.structure);
+  return request<ExtractResult>("/api/extract", { method: "POST", body: form });
+}
+
+/** Stateless clean-up of arbitrary OCR text. */
+export function cleanText(input: TextProcessInput) {
+  return request<TextProcessResult>("/api/clean", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+/** Stateless summarisation of arbitrary text. */
+export function summarizeText(input: TextProcessInput) {
+  return request<TextProcessResult>(" /summarize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}

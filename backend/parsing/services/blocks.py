@@ -89,8 +89,11 @@ def _md_cell(s: str) -> str:
 
 
 def _table_md(rows: list[list[str]]) -> str:
+    rows = [r for r in rows if r]
+    if not rows:
+        return ""
     width = max(len(r) for r in rows)
-    rows = [r + [""] * (width - len(r)) for r in rows]
+    rows = [list(r) + [""] * (width - len(r)) for r in rows]
     lines = ["| " + " | ".join(_md_cell(c) for c in rows[0]) + " |",
              "|" + "|".join([" --- "] * width) + "|"]
     lines += ["| " + " | ".join(_md_cell(c) for c in r) + " |" for r in rows[1:]]
@@ -100,31 +103,39 @@ def _table_md(rows: list[list[str]]) -> str:
 def to_markdown(blocks: list[dict]) -> str:
     parts: list[str] = []
     last_page = None
-    for b in blocks:
-        if last_page is not None and b["page"] != last_page:
+    for b in blocks or []:
+        if not isinstance(b, dict):
+            continue
+        page = b.get("page", 1)
+        if last_page is not None and page != last_page:
             parts.append("---")
-        last_page = b["page"]
-        if b["type"] == "table" and b.get("rows"):
-            parts.append(_table_md(b["rows"]))
-        elif b["type"] == "title":
-            parts.append("## " + b["text"])
-        else:
+        last_page = page
+        if b.get("type") == "table" and b.get("rows"):
+            rendered = _table_md(b["rows"])
+            if rendered:
+                parts.append(rendered)
+        elif b.get("type") == "title":
+            parts.append("## " + (b.get("text") or ""))
+        elif b.get("text"):
             parts.append(b["text"])
-    return "\n\n".join(parts) + "\n"
+    return "\n\n".join(parts) + ("\n" if parts else "")
 
 
 def to_text(blocks: list[dict]) -> str:
     parts: list[str] = []
-    for b in blocks:
-        if b["type"] == "table" and b.get("rows"):
-            parts.append("\n".join("\t".join(r) for r in b["rows"]))
-        else:
+    for b in blocks or []:
+        if not isinstance(b, dict):
+            continue
+        if b.get("type") == "table" and b.get("rows"):
+            parts.append("\n".join("\t".join(str(c) for c in r) for r in b["rows"] if r))
+        elif b.get("text"):
             parts.append(b["text"])
-    return "\n\n".join(parts) + "\n"
+    return "\n\n".join(parts) + ("\n" if parts else "")
 
 
-def _csv_safe(value: str) -> str:
+def _csv_safe(value) -> str:
     """Neutralise spreadsheet formula injection from OCR'd text (keeps plain negative numbers)."""
+    value = "" if value is None else str(value)
     if value[:1] in ("=", "+", "-", "@") and not re.fullmatch(r"-?\d+(\.\d+)?", value):
         return "'" + value
     return value
@@ -132,7 +143,8 @@ def _csv_safe(value: str) -> str:
 
 def tables_to_csv(blocks: list[dict]) -> str | None:
     """All tables as one CSV (blank row + 'Table N' label between them); None if there are none."""
-    tables = [b["rows"] for b in blocks if b["type"] == "table" and b.get("rows")]
+    tables = [b["rows"] for b in (blocks or []) if isinstance(b, dict) and b.get("type") == "table"
+              and b.get("rows") and any(r for r in b["rows"])]
     if not tables:
         return None
     buf = io.StringIO()
@@ -145,3 +157,67 @@ def tables_to_csv(blocks: list[dict]) -> str | None:
         for r in rows:
             w.writerow([_csv_safe(c) for c in r])
     return buf.getvalue()
+
+
+# ---- markdown -> blocks (used by the vision-LLM OCR engine) -------------------
+
+_MD_SEPARATOR = re.compile(r"^\s*\|?[\s:|-]+\|?\s*$")
+_MD_TABLE_LINE = re.compile(r"^\s*\|.*\|\s*$")
+
+
+def _md_cells(line: str) -> list[str]:
+    stripped = line.strip().strip("|")
+    return [c.strip().replace("\\|", "|") for c in stripped.split("|")]
+
+
+def blocks_from_markdown(text: str, page: int = 1) -> list[dict]:
+    """Turn Markdown (as returned by a vision model) into content blocks.
+
+    `# heading` -> title, Markdown tables -> table blocks, everything else
+    -> text paragraphs. Boxes are None: a vision model does not report
+    reliable coordinates, and a missing box is shown honestly (no mark)
+    instead of a wrong one.
+    """
+    blocks: list[dict] = []
+    lines = (text or "").replace("\r\n", "\n").split("\n")
+    paragraph: list[str] = []
+
+    def flush_paragraph():
+        joined = "\n".join(paragraph).strip()
+        if joined:
+            blocks.append({"page": page, "type": "text", "text": joined, "rows": None, "box": None})
+        paragraph.clear()
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.strip()
+        # Markdown table: header row + separator row + body rows.
+        if _MD_TABLE_LINE.match(line) and i + 1 < len(lines) and _MD_SEPARATOR.match(lines[i + 1]) and "-" in lines[i + 1]:
+            flush_paragraph()
+            rows = [_md_cells(line)]
+            i += 2
+            while i < len(lines) and _MD_TABLE_LINE.match(lines[i]):
+                rows.append(_md_cells(lines[i]))
+                i += 1
+            width = max((len(r) for r in rows), default=0)
+            rows = [r + [""] * (width - len(r)) for r in rows]
+            if rows:
+                blocks.append({"page": page, "type": "table", "text": "", "rows": rows, "box": None})
+            continue
+        if stripped.startswith("#"):
+            flush_paragraph()
+            heading = stripped.lstrip("#").strip()
+            if heading:
+                blocks.append({"page": page, "type": "title", "text": heading, "rows": None, "box": None})
+            i += 1
+            continue
+        if not stripped:
+            flush_paragraph()
+        elif stripped in ("---", "***", "___"):
+            flush_paragraph()
+        else:
+            paragraph.append(line.rstrip())
+        i += 1
+    flush_paragraph()
+    return blocks

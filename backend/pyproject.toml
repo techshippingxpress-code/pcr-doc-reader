@@ -10,9 +10,12 @@ dependencies = [
     "python-dotenv>=1.2.4",
     "python-multipart>=0.0.34",
     "requests>=2.34.2",
-    "somark>=0.1.0",
     "uvicorn[standard]>=0.54.0",
     "whitenoise>=6.12.0",
+    "pillow>=10.4",
+    "pymupdf>=1.24",
+    "rapidocr>=3.0",
+    "onnxruntime>=1.17",
 ]
 
 [dependency-groups]

@@ -40,6 +40,34 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 
+def _int_env(name: str, default: int) -> int:
+    """Integer env var that falls back to the default instead of crashing boot."""
+    try:
+        return int(os.getenv(name, '') or default)
+    except (TypeError, ValueError):
+        return default
+
+
+# --- Local OCR / LLM settings (no cloud key needed) ---
+# OCR_ENGINE: auto (pdf-text -> rapidocr -> tesseract -> vision-if-nothing-ran),
+# rapidocr | tesseract | vision | somark (cloud, needs SOMARK_API_KEY).
+OCR_ENGINE = os.getenv('OCR_ENGINE', 'auto').lower()
+TESSERACT_CMD = os.getenv('TESSERACT_CMD', '')
+TESSERACT_LANG = os.getenv('TESSERACT_LANG', 'eng')
+MAX_PDF_PAGES = _int_env('MAX_PDF_PAGES', 20)
+OCR_MAX_PIXELS = _int_env('OCR_MAX_PIXELS', 40_000_000)
+OCR_MAX_SIDE = _int_env('OCR_MAX_SIDE', 2800)
+
+OLLAMA_BASE_URL = os.getenv('OLLAMA_BASE_URL', 'http://localhost:11434')
+# Defaults match the models this project was built and verified with. Any
+# installed Ollama text/vision model can be substituted via these variables.
+OLLAMA_TEXT_MODEL = os.getenv('OLLAMA_TEXT_MODEL', 'qwen3:1.7b')
+OLLAMA_VISION_MODEL = os.getenv('OLLAMA_VISION_MODEL', 'gemma4:12b')
+OLLAMA_TIMEOUT = _int_env('OLLAMA_TIMEOUT', 120)
+VISION_TIMEOUT = _int_env('VISION_TIMEOUT', 600)
+LLM_MAX_CHARS = _int_env('LLM_MAX_CHARS', 30000)
+
+
 # Application definition
 
 INSTALLED_APPS = [

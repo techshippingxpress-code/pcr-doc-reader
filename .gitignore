@@ -20,3 +20,7 @@ invoice.csv
 
 # Uploaded documents
 media/
+
+# Local run artifacts
+logs/
+frontend/.env.local

@@ -14,7 +14,7 @@ def to_num(s: str | None) -> float | None:
     """'836-' -> 836.0, '2300.' -> 2300.0, '240-550-' -> None (ambiguous)."""
     if s is None:
         return None
-    s = s.strip().replace(",", "").rstrip("-./ ")
+    s = str(s).strip().replace(",", "").rstrip("-./ ")
     return float(s) if re.fullmatch(r"\d+(\.\d+)?", s) else None
 
 
@@ -30,11 +30,13 @@ def _has_digit(s: str) -> bool:
 
 
 def arithmetic_check(blocks: list[dict]) -> dict | None:
-    for bi, b in enumerate(blocks):
-        rows = b.get("rows")
-        if b["type"] != "table" or not rows or len(rows) < 2:
+    for bi, b in enumerate(blocks or []):
+        if not isinstance(b, dict):
             continue
-        header = [c.lower() for c in rows[0]]
+        rows = b.get("rows")
+        if b.get("type") != "table" or not rows or len(rows) < 2:
+            continue
+        header = [str(c).lower() for c in rows[0]]
         rate_i, amt_i = _col(header, "rate", "price"), _col(header, "amount")
         if rate_i is None or amt_i is None or rate_i == amt_i:
             continue
@@ -46,7 +48,7 @@ def arithmetic_check(blocks: list[dict]) -> dict | None:
         amounts: list[float] = []
 
         for ri, r in enumerate(rows[1:], start=1):
-            r = r + [""] * (len(header) - len(r))
+            r = ["" if c is None else str(c) for c in r] + [""] * (len(header) - len(r))
             label = r[0] or str(ri)
             if any("total" in c.lower() for c in r):
                 nums = [n for n in (to_num(c) for c in r) if n is not None]

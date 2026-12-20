@@ -3,17 +3,18 @@
 import { useRef, useState } from "react";
 import { UploadIcon } from "./icons";
 
-const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff,application/pdf";
-
 type Props = Readonly<{
-  onFile: (file: File) => void;
+  onFile: (file: File, deep: boolean) => void;
   busy: boolean;
   variant?: "hero" | "compact";
 }>;
 
+const ACCEPT = "image/png,image/jpeg,image/webp,image/gif,image/bmp,image/tiff,application/pdf";
+
 export default function UploadZone({ onFile, busy, variant = "compact" }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
+  const [deep, setDeep] = useState(false);
   const hero = variant === "hero";
 
   const hidden = (
@@ -24,7 +25,7 @@ export default function UploadZone({ onFile, busy, variant = "compact" }: Props)
       className="hidden"
       onChange={(e) => {
         const f = e.target.files?.[0];
-        if (f) onFile(f);
+        if (f) onFile(f, deep);
         e.target.value = "";
       }}
     />
@@ -39,9 +40,24 @@ export default function UploadZone({ onFile, busy, variant = "compact" }: Props)
       e.preventDefault();
       setDrag(false);
       const f = e.dataTransfer.files?.[0];
-      if (f && !busy) onFile(f);
+      if (f && !busy) onFile(f, deep);
     },
   };
+
+  const deepToggle = (
+    <label className="mt-2 flex cursor-pointer items-start gap-2 text-left text-xs text-muted">
+      <input
+        type="checkbox"
+        checked={deep}
+        onChange={(e) => setDeep(e.target.checked)}
+        disabled={busy}
+        className="mt-0.5"
+      />
+      <span>
+        Deep layout analysis (vision AI — slower, better reading order &amp; tables on messy pages)
+      </span>
+    </label>
+  );
 
   if (!hero) {
     return (
@@ -56,6 +72,7 @@ export default function UploadZone({ onFile, busy, variant = "compact" }: Props)
           {busy ? "Reading…" : "Upload file"}
         </button>
         <p className="mt-2 text-center text-xs text-muted">or drop it here</p>
+        {deepToggle}
       </div>
     );
   }
@@ -81,6 +98,9 @@ export default function UploadZone({ onFile, busy, variant = "compact" }: Props)
         Choose a file
       </button>
       <p className="mt-4 text-xs text-muted">PNG · JPG · WEBP · TIFF · PDF — up to 10 MB</p>
+      <div className="mx-auto mt-3 max-w-sm">{deepToggle}</div>
     </div>
   );
 }
+
+

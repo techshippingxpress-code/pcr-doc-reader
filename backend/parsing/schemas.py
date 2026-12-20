@@ -1,4 +1,4 @@
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -19,6 +19,7 @@ class DocumentOut(BaseModel):
     content_type: str
     has_file: bool
     page_count: int
+    ocr_engine: str = ""
     blocks: list[Block]
     insights: list[dict[str, Any]]
     needs_review: bool
@@ -38,3 +39,42 @@ class DocumentUpdate(BaseModel):
     """Manual corrections from the frontend; the server recomputes insights."""
 
     blocks: list[Block] = Field(max_length=2000)
+
+
+class LlmRequest(BaseModel):
+    """One local-LLM action over a document's extracted text."""
+
+    action: Literal["clean", "summarize", "ask"]
+    question: str | None = Field(default=None, max_length=1000)
+    model: str | None = Field(default=None, max_length=120)
+
+
+class LlmOut(BaseModel):
+    action: str
+    model: str
+    text: str
+    truncated: bool = False
+    guardrail: str = "llm"  # "llm" | "deterministic-fallback" (clean only)
+
+
+class ExtractOut(BaseModel):
+    """Response from the stateless extract endpoint."""
+    text: str
+    blocks: list[Block]
+    engine: str
+    page_count: int
+    warnings: list[str] = []
+
+
+class TextProcessIn(BaseModel):
+    """Input for stateless text processing (clean/summarize)."""
+    text: str = Field(max_length=200_000)
+    model: str | None = Field(default=None, max_length=120)
+
+
+class TextProcessOut(BaseModel):
+    """Output from stateless text processing."""
+    text: str
+    model: str
+    truncated: bool = False
+    guardrail: str = "llm"

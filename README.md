@@ -23,6 +23,13 @@
 
 </div>
 
+> **🏠 Run it locally on Windows — no cloud key:** see **[LOCAL_SETUP.md](LOCAL_SETUP.md)**.
+> One command (`.\run.ps1`) starts everything: OCR runs on-device with RapidOCR
+> (PDF embedded text → RapidOCR → Tesseract → Ollama vision), and an optional
+> local-LLM panel (clean up / summarize / ask, via Ollama models such as
+> `qwen3:1.7b` and `gemma4:12b`) works fully offline. The SoMark cloud engine
+> below remains available under `OCR_ENGINE=somark`.
+
 ## 🎬 See it in action
 
 <div align="center">
@@ -121,7 +128,16 @@ Django brings the ORM, migrations, admin and settings. FastAPI brings typed requ
 
 </details>
 
-## 🚀 Quick start
+## 🚀 Quick start (local, no key — Windows)
+
+```powershell
+.\run.ps1   # venv + deps + migrations + Ollama check + API :8000 + frontend :3000
+```
+
+See **[LOCAL_SETUP.md](LOCAL_SETUP.md)** for engines, models, configuration and troubleshooting.
+
+<details>
+<summary><b>Original cloud quick start (SoMark)</b></summary>
 
 You need **Python 3.11+**, [uv](https://docs.astral.sh/uv/), **Node 20+** and a [SoMark](https://somark.ai) API key.
 
@@ -150,6 +166,8 @@ Open <http://localhost:3000> and drop a file on the page. 🎉
 
 **Tests:** `cd backend && uv run python manage.py test`
 
+</details>
+
 ## 🔌 API
 
 <details>
@@ -158,7 +176,7 @@ Open <http://localhost:3000> and drop a file on the page. 🎉
 <br>
 
 | Method | Path | Purpose |
-|---|---|---|
+|--------|------|---------|
 | `GET` | `/api/health` | Liveness, and whether the OCR key is configured |
 | `POST` | `/api/documents/parse` | Upload an image or PDF → OCR, store, return blocks |
 | `GET` | `/api/documents` | Recent documents |

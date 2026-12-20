@@ -11,6 +11,7 @@ import {
 } from "@/lib/api";
 import { AlertIcon, CheckIcon, DownloadIcon, TableIcon, TextIcon } from "./icons";
 import SourcePanel from "./SourcePanel";
+import LlmPanel from "./LlmPanel";
 
 const cell =
   "w-full bg-transparent px-3 py-2 outline-none hover:bg-paper focus:bg-accentsoft focus:ring-1 focus:ring-inset focus:ring-accent";
@@ -44,7 +45,11 @@ export default function DocumentView({ doc, onSaved }: Props) {
 
   // Blocks the automatic check flagged (only trustworthy while there are no unsaved edits).
   const flaggedBlocks = new Set(
-    dirty ? [] : insights.filter((i) => i.bad_rows.length > 0).map((i) => i.block_index),
+    dirty
+      ? []
+      : insights
+          .filter((i) => i.kind === "arithmetic_check" && i.bad_rows?.length)
+          .map((i) => i.block_index),
   );
 
   // Clicking a mark on the image: select that block and bring its text into view.
@@ -126,6 +131,9 @@ export default function DocumentView({ doc, onSaved }: Props) {
                 <Chip icon={<TableIcon className="h-3.5 w-3.5" />}>
                   {tableCount} table{tableCount === 1 ? "" : "s"}
                 </Chip>
+                {doc.ocr_engine && (
+                  <Chip icon={<TextIcon className="h-3.5 w-3.5" />}>Read locally by {doc.ocr_engine}</Chip>
+                )}
               </div>
             </div>
 
@@ -166,7 +174,25 @@ export default function DocumentView({ doc, onSaved }: Props) {
         </div>
 
         {insights.map((ins) => {
-          const ok = ins.warnings.length === 0;
+          if (ins.kind === "warning") {
+            return (
+              <div
+                key={`warning-${ins.warnings.join("|")}`}
+                className="flex gap-3 rounded-xl border border-flag/30 bg-flagbg p-4"
+              >
+                <AlertIcon className="mt-0.5 h-5 w-5 shrink-0 text-flag" />
+                <div className="min-w-0 text-sm">
+                  <p className="font-medium text-flag">Heads up</p>
+                  <ul className="mt-1 list-disc space-y-0.5 pl-5 text-flag">
+                    {ins.warnings.map((w) => (
+                      <li key={w}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            );
+          }
+          const ok = (ins.warnings?.length ?? 0) === 0;
           return (
             <div
               key={`${ins.kind}-${ins.block_index}`}
@@ -298,6 +324,11 @@ export default function DocumentView({ doc, onSaved }: Props) {
             )}
           </div>
         </div>
+
+        <LlmPanel
+          docId={doc.id}
+          hasText={blocks.some((b) => b.text.trim() || (b.rows?.length ?? 0) > 0)}
+        />
 
         {error && (
           <p role="alert" className="rounded-lg border border-flag/30 bg-flagbg px-4 py-3 text-sm text-flag">
